@@ -8,8 +8,28 @@ import type { Content, PlaybackSession } from '@/lib/types';
 import { Navbar } from '@/components/Navbar';
 import { Spinner, ErrorState } from '@/components/States';
 
+function posterDataUri(content: Content): string {
+  const w = 600, h = 900;
+  const colors = content.language === 'Hindi'
+    ? '1a1a2e,16213e,0f3460'
+    : content.language === 'Telugu'
+    ? '2d1b3a,4a1a4a,1a1a2e'
+    : content.country === 'India' ||
+      content.language === 'Tamil' ||
+      content.language === 'Malayalam' ||
+      content.language === 'Kannada'
+    ? '1e2a38,2d3a4a,1a1a2e'
+    : '0f172a,1e293b,0f172a';
+  const [c1, c2, c3] = colors.split(',');
+  const title = content.title.replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c] ?? c));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#${c1}"/><stop offset="50%" stop-color="#${c2}"/><stop offset="100%" stop-color="#${c3}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/><text x="50%" y="50%" font-family="Arial, sans-serif" font-size="24" fill="#ffffff" text-anchor="middle" dy=".33em">${title}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 function posterUrl(content: Content): string {
-  return `https://placehold.co/600x900?text=${encodeURIComponent(content.title)}&font=roboto&text_color=ffffff&bg_color=2d2d2d`;
+  return posterDataUri(content);
 }
 
 export default function ContentDetailPage() {

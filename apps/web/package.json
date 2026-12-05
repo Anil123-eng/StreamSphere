@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3009",
+    "dev": "node ../../scripts/port-guard.js",
     "build": "next build",
     "start": "next start -p 3009",
     "lint": "next lint",

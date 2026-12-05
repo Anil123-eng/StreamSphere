@@ -198,27 +198,6 @@ export default function HomePage() {
 
   const resetQuery = () => setQuery('');
 
-  if (isLoading && !data) {
-    return (
-      <>
-        <Navbar />
-        <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center">
-          <Spinner label="Loading catalog…" />
-        </main>
-      </>
-    );
-  }
-  if (error) {
-    return (
-      <>
-        <Navbar />
-        <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center py-20">
-          <ErrorState message="Could not load the catalog. Please try again." />
-        </main>
-      </>
-    );
-  }
-
   return (
     <>
       <Navbar />
