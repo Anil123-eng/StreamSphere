@@ -6,7 +6,7 @@ import { prisma } from '@streamsphere/db';
 import { asyncHandler, errors } from '../../lib/errors';
 import { authenticate, authorize, AuthedRequest } from '../../middleware/auth';
 import { storage } from '../../integrations/storage';
-import { transcoding } from '../../integrations/transcoding';
+import { enqueueProcessingJob } from '../../lib/bullmq';
 
 export const assetsRouter = Router();
 
@@ -39,12 +39,14 @@ assetsRouter.post(
       },
     });
 
-    // Idempotent job submission (safe to retry).
+    // Enqueue job via BullMQ (idempotent). Non-fatal if Redis is down; the
+    // ProcessingJob record is created as QUEUED and the worker picks it up once
+    // Redis is available.
     const idempotencyKey = `transcode:${asset.id}`;
     try {
-      await transcoding.submitJob({ assetId: asset.id, idempotencyKey, type: 'TRANSCODE' });
+      await enqueueProcessingJob({ assetId: asset.id, idempotencyKey, type: 'TRANSCODE' });
     } catch {
-      // Processing service may be down in some test contexts; record job as queued.
+      // worker will pick it up once Redis is back
     }
     await prisma.processingJob.create({
       data: { assetId: asset.id, type: 'TRANSCODE', idempotencyKey, status: 'QUEUED' },

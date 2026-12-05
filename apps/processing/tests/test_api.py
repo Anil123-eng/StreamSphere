@@ -45,6 +45,42 @@ async def test_recommendations_endpoint():
 
 
 @pytest.mark.asyncio
+async def test_recommendations_endpoint_with_real_catalog():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.post("/recommendations", json={
+            "userId": "u1",
+            "limit": 2,
+            "catalog": [
+                {"contentId": "c1", "genre": "Sci-Fi", "popularity": 0.9},
+                {"contentId": "c2", "genre": "Drama", "popularity": 0.6},
+            ],
+            "history": [{"genre": "Sci-Fi", "completed": True}],
+        })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["strategy"] == "personalized"
+    assert data["items"][0]["contentId"] == "c1"
+    assert len(data["items"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_recommendations_endpoint_empty_catalog():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.post("/recommendations", json={
+            "userId": "u1",
+            "limit": 5,
+            "catalog": [],
+            "history": [],
+        })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["strategy"] == "fallback_cold_start"
+    assert data["items"] == []
+
+
+@pytest.mark.asyncio
 async def test_invalid_recommendation_payload():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:

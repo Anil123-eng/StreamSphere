@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import { config } from './config';
 import { logger } from './lib/logger';
 import { errorHandler } from './lib/errors';
@@ -23,7 +24,19 @@ export function createApp() {
   const app = express();
 
   app.use(helmet());
-  app.use(cors());
+  app.use(cors({ origin: config.corsOrigins, credentials: true }));
+
+  // Rate limiting: 100 requests per 15 minutes per IP (stricter for auth routes
+  // via route-level middleware if needed).
+  app.use(
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 100,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { ok: false, error: { code: 'RATE_LIMITED', message: 'Too many requests, please try again later.' } },
+    }),
+  );
   app.use(express.json({ limit: '1mb' }));
   app.use(requestId);
 

@@ -46,7 +46,6 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     });
     return;
   }
-  // eslint-disable-next-line no-console
   console.error('Unhandled error', err);
   res.status(500).json({
     ok: false,

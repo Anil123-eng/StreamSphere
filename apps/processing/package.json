@@ -1,0 +1,15 @@
+{
+  "name": "@streamsphere/processing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StreamSphere processing service (FastAPI, Python)",
+  "scripts": {
+    "dev": "python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload",
+    "test": "python -m pytest -q",
+    "build": "echo \"Python service: no build step required\"",
+    "lint": "echo \"Python lint: run flake8/ruff in apps/processing\""
+  },
+  "engines": {
+    "python": ">=3.11"
+  }
+}

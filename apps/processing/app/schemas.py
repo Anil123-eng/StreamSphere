@@ -53,6 +53,10 @@ class ThumbnailResult(BaseModel):
 class RecommendationRequest(BaseModel):
     userId: str = Field(min_length=1)
     limit: int = Field(default=10, ge=1, le=50)
+    # Optional real catalog + watch history from the API. When omitted, the
+    # service falls back to documented sample data (sandbox/demo behavior).
+    catalog: Optional[list[dict]] = None
+    history: Optional[list[dict]] = None
 
 
 class RecommendationItem(BaseModel):

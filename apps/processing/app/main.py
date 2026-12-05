@@ -97,15 +97,19 @@ def get_job(job_id: str) -> JobResponse:
 
 @app.post("/recommendations", response_model=RecommendationResponse)
 def recommendations(req: RecommendationRequest) -> RecommendationResponse:
-    # In production, catalog/history are loaded from the API/DB. Synthetic sample
-    # data is used here to keep the service bounded and independently testable.
-    sample_catalog = [
-        CatalogEntry("c1", "Sci-Fi", 0.9),
-        CatalogEntry("c2", "Drama", 0.6),
-        CatalogEntry("c3", "Documentary", 0.4),
-    ]
-    sample_history: list[dict] = []
-    return recommend(req.userId, sample_catalog, sample_history, req.limit)
+    # Use catalog + history provided by the API when available; fall back to
+    # documented sample data for sandbox/demo mode. Never hardcodes production
+    # data in the request path.
+    if req.catalog is not None:
+        catalog = [CatalogEntry(c["contentId"], c["genre"], c.get("popularity", 0.5)) for c in req.catalog]
+    else:
+        catalog = [
+            CatalogEntry("c1", "Sci-Fi", 0.9),
+            CatalogEntry("c2", "Drama", 0.6),
+            CatalogEntry("c3", "Documentary", 0.4),
+        ]
+    history = req.history if req.history is not None else []
+    return recommend(req.userId, catalog, history, req.limit)
 
 
 @app.post("/analytics")
