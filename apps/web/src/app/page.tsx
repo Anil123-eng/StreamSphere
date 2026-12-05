@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import type { Content, Paginated } from '@/lib/types';
 import { Navbar } from '@/components/Navbar';
 import { ContentCard } from '@/components/ContentCard';
-import { Spinner, EmptyState, ErrorState } from '@/components/States';
+import { Spinner, ErrorState } from '@/components/States';
 
 type PosterSize = 'small' | 'medium' | 'large';
 
@@ -255,12 +255,12 @@ export default function HomePage() {
           <section className="px-4 py-8">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-bold text-white tracking-tight">Latest Releases</h2>
-              <Link
-                href="/"
-                className="text-sm text-red-400 font-medium hover:text-red-300 underline underline-offset-4"
-              >
-                View all →
-              </Link>
+<Link
+  href="/"
+  className="text-sm text-red-400 font-medium hover:text-red-300 underline underline-offset-4"
+>
+  View all →
+</Link>
             </div>
             <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide sm:flex-nowrap">
               {latestReleases.map((c) => (
@@ -328,7 +328,7 @@ export default function HomePage() {
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-2xl font-bold text-white tracking-tight">{cat.label}</h2>
                   <Link
-                    href="/"
+                    href={`/category/${cat.key}`}
                     className="text-sm text-red-400 font-medium hover:text-red-300 underline underline-offset-4"
                   >
                     View all →
