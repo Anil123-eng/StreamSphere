@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -46,19 +46,30 @@ const CATEGORIES: Array<{
 ];
 
 function fallbackBackdrop(content: Content): string {
-  const gradient =
+  const [c1, c2, c3] =
     content.language === 'Hindi'
-      ? 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)'
+      ? ['1a1a2e', '16213e', '0f3460']
       : content.language === 'Telugu'
-      ? 'linear-gradient(135deg, #2d1b3a 0%, #4a1a4a 50%, #1a1a2e 100%)'
+      ? ['2d1b3a', '4a1a4a', '1a1a2e']
       : content.country === 'India' ||
         content.language === 'Tamil' ||
         content.language === 'Malayalam' ||
         content.language === 'Kannada'
-      ? 'linear-gradient(135deg, #1e2a38 0%, #2d3a4a 50%, #1a1a2e 100%)'
-      : 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)';
+      ? ['1e2a38', '2d3a4a', '1a1a2e']
+      : ['0f172a', '1e293b', '0f172a'];
 
-  return `https://placehold.co/1920x1080?text=${encodeURIComponent(content.title)}&font=roboto&text_color=ffffff&bg_color=${encodeURIComponent(gradient)}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#${c1}"/><stop offset="50%" stop-color="#${c2}"/><stop offset="100%" stop-color="#${c3}"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#g)"/><text x="50%" y="50%" font-family="Arial, sans-serif" font-size="48" fill="#ffffff" text-anchor="middle" dy=".33em">${escapeHtml(content.title)}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[c] ?? c));
 }
 
 export default function HomePage() {
@@ -86,10 +97,69 @@ export default function HomePage() {
     return data;
   }, [query]);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['catalog-home', query],
     queryFn: fetchCatalog,
   });
+  const heroRecovered = useRef(false);
+
+  // If still loading after 10 seconds, something is wrong — offer retry.
+  const [loadStarted] = useState(Date.now());
+  const stuckOnLoad = isLoading && !data && Date.now() - loadStarted > 10_000;
+
+  if (stuckOnLoad) {
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center py-20">
+          <div className="text-center">
+            <Spinner label="Catalog is taking longer than expected…" />
+            <button
+              onClick={() => refetch()}
+              className="mt-6 rounded bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition"
+            >
+              Retry
+            </button>
+          </div>
+        </main>
+      </>
+    );
+  }
+  if (isLoading && !data) {
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center">
+          <Spinner label="Loading catalog…" />
+        </main>
+      </>
+    );
+  }
+  if (error) {
+    console.error('Catalog load error:', error);
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center py-20">
+          <div className="text-center">
+            <ErrorState
+              message={
+                error instanceof Error
+                  ? `Could not load the catalog: ${error.message}`
+                  : 'Could not load the catalog. Please try again.'
+              }
+            />
+            <button
+              onClick={() => refetch()}
+              className="mt-6 rounded bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition"
+            >
+              Retry
+            </button>
+          </div>
+        </main>
+      </>
+    );
+  }
 
   const movies: Content[] = data?.items ?? [];
 
@@ -132,7 +202,7 @@ export default function HomePage() {
     return (
       <>
         <Navbar />
-        <main className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center">
           <Spinner label="Loading catalog…" />
         </main>
       </>
@@ -142,7 +212,7 @@ export default function HomePage() {
     return (
       <>
         <Navbar />
-        <main className="min-h-screen bg-slate-950 flex items-center justify-center py-20">
+        <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center py-20">
           <ErrorState message="Could not load the catalog. Please try again." />
         </main>
       </>
@@ -162,7 +232,9 @@ export default function HomePage() {
                 alt={featured.title}
                 className="w-full h-full object-cover"
                 loading="eager"
+                decoding="async"
                 onError={(e) => {
+                  if (heroRecovered) return;
                   (e.target as HTMLImageElement).src = fallbackBackdrop(featured);
                 }}
               />
