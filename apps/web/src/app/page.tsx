@@ -229,7 +229,7 @@ export default function HomePage() {
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-2xl font-bold text-white tracking-tight">{cat.label}</h2>
                   <Link
-                    href={`/browse?${cat.key === 'hollywood' ? 'language=English' : `language=${cat.label}`}`}
+                    href="/"
                     className="text-sm text-red-400 font-medium hover:text-red-300 underline underline-offset-4"
                   >
                     View all →
