@@ -2,9 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   api:
@@ -23,29 +26,33 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://streamsphere:streamsphere@localhost:5432/streamsphere?schema=public
-      JWT_ACCESS_SECRET: ci-access
-      JWT_REFRESH_SECRET: ci-refresh
-      PLAYBACK_SIGNING_SECRET: ci-playback
+      JWT_ACCESS_SECRET: ci-access-secret
+      JWT_REFRESH_SECRET: ci-refresh-secret
+      PLAYBACK_SIGNING_SECRET: ci-playback-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: "npm"
       - run: npm ci
       - run: npm run db:generate --workspace packages/db
       - run: npm run db:deploy --workspace packages/db
+      - run: npm run db:seed --workspace packages/db
       - run: npm run test:api
 
   web:
-    name: Web (Vitest + RTL)
+    name: Web (Vitest + production build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: "npm"
       - run: npm ci
       - run: npm run test:web
+      - run: npm run build --workspace apps/web
 
   processing:
     name: Processing (pytest)
@@ -55,14 +62,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
       - run: pip install -r apps/processing/requirements.txt
       - run: python -m pytest -q
         working-directory: apps/processing
 
   docker:
-    name: Docker build (no push)
-    runs-on: ubuntu-latest
+    name: Docker Compose validation
     needs: [api, web, processing]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: docker compose config
       - run: docker compose build
