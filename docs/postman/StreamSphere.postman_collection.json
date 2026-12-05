@@ -1,0 +1,165 @@
+{
+  "info": {
+    "name": "StreamSphere API",
+    "description": "End-to-end collection: auth, catalog, upload, playback authorization (incl. expired-subscriber capstone), subscriptions, playlists, watch history.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": {
+    "key": "base_url",
+    "value": "http://localhost:3000"
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (viewer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const t = pm.response.json().data.accessToken;",
+                  "pm.collectionVariables.set('access_token', t);",
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "content-type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"viewer@streamsphere.test\",\n  \"password\": \"Password123!\"\n}" },
+            "url": "{{base_url}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "content-type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"new-{{$timestamp}}@test.local\",\n  \"password\": \"Password123!\",\n  \"name\": \"New Viewer\"\n}" },
+            "url": "{{base_url}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalog",
+      "item": [
+        {
+          "name": "List published",
+          "request": { "method": "GET", "url": "{{base_url}}/api/catalog?limit=10" }
+        },
+        {
+          "name": "Get by slug",
+          "request": { "method": "GET", "url": "{{base_url}}/api/catalog/neon-horizon" }
+        }
+      ]
+    },
+    {
+      "name": "Playback",
+      "item": [
+        {
+          "name": "Start session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "pm.collectionVariables.set('session_id', d.sessionId);",
+                  "pm.collectionVariables.set('playback_token', d.playbackToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "authorization", "value": "Bearer {{access_token}}" },
+              { "key": "content-type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"contentId\": \"REPLACE_WITH_CONTENT_UUID\",\n  \"deviceId\": \"11111111-1111-1111-1111-111111111111\",\n  \"deviceName\": \"Postman Device\"\n}" },
+            "url": "{{base_url}}/api/playback/sessions"
+          }
+        },
+        {
+          "name": "Get signed media URL",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-playback-token", "value": "{{playback_token}}" }],
+            "url": "{{base_url}}/api/playback/media/{{session_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Subscriptions",
+      "item": [
+        {
+          "name": "Create (sandbox)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "authorization", "value": "Bearer {{access_token}}" },
+              { "key": "content-type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"plan\": \"PREMIUM\"\n}" },
+            "url": "{{base_url}}/api/subscriptions"
+          }
+        },
+        {
+          "name": "My subscriptions",
+          "request": { "method": "GET", "header": [{ "key": "authorization", "value": "Bearer {{access_token}}" }], "url": "{{base_url}}/api/subscriptions/me" }
+        }
+      ]
+    },
+    {
+      "name": "Playlists",
+      "item": [
+        {
+          "name": "List",
+          "request": { "method": "GET", "header": [{ "key": "authorization", "value": "Bearer {{access_token}}" }], "url": "{{base_url}}/api/playlists" }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "authorization", "value": "Bearer {{access_token}}" },
+              { "key": "content-type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Weekend Watchlist\"\n}" },
+            "url": "{{base_url}}/api/playlists"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Watch",
+      "item": [
+        {
+          "name": "Upsert progress",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "authorization", "value": "Bearer {{access_token}}" },
+              { "key": "content-type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"contentId\": \"REPLACE_WITH_CONTENT_UUID\",\n  \"positionSeconds\": 120,\n  \"durationSeconds\": 7200,\n  \"completed\": false\n}" },
+            "url": "{{base_url}}/api/watch/progress"
+          }
+        }
+      ]
+    }
+  ]
+}

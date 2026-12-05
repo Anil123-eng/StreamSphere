@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api:
+    name: API (Jest + Supertest)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: streamsphere
+          POSTGRES_PASSWORD: streamsphere
+          POSTGRES_DB: streamsphere
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U streamsphere"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://streamsphere:streamsphere@localhost:5432/streamsphere?schema=public
+      JWT_ACCESS_SECRET: ci-access
+      JWT_REFRESH_SECRET: ci-refresh
+      PLAYBACK_SIGNING_SECRET: ci-playback
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run db:generate --workspace packages/db
+      - run: npm run db:deploy --workspace packages/db
+      - run: npm run test:api
+
+  web:
+    name: Web (Vitest + RTL)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run test:web
+
+  processing:
+    name: Processing (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r apps/processing/requirements.txt
+      - run: python -m pytest -q
+        working-directory: apps/processing
+
+  docker:
+    name: Docker build (no push)
+    runs-on: ubuntu-latest
+    needs: [api, web, processing]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build

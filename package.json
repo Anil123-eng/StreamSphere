@@ -1,0 +1,38 @@
+{
+  "name": "streamsphere",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StreamSphere — OTT streaming platform (monorepo)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web,proc -c blue,green,yellow \"npm:dev:api\" \"npm:dev:web\" \"npm:dev:proc\"",
+    "dev:api": "npm run dev --workspace apps/api",
+    "dev:web": "npm run dev --workspace apps/web",
+    "dev:proc": "npm run dev --workspace apps/processing",
+    "build": "npm run build --workspace apps/api && npm run build --workspace apps/web",
+    "test": "npm run test --workspace apps/api && npm run test --workspace apps/web",
+    "test:api": "npm run test --workspace apps/api",
+    "test:web": "npm run test --workspace apps/web",
+    "test:proc": "npm run test --workspace apps/processing",
+    "test:e2e": "npm run test:e2e --workspace apps/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "db:migrate": "npm run db:migrate --workspace packages/db",
+    "db:seed": "npm run db:seed --workspace packages/db",
+    "db:generate": "npm run db:generate --workspace packages/db"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "prisma@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.21.5": true
+  }
+}

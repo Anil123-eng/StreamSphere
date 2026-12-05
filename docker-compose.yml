@@ -1,0 +1,83 @@
+# StreamSphere — local/staging container topology (Assessment 09).
+# Secrets come from .env (never committed). Production-like overrides live in
+# docker-compose.prod.yml.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: streamsphere
+      POSTGRES_PASSWORD: streamsphere
+      POSTGRES_DB: streamsphere
+    ports:
+      - "5442:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U streamsphere"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    # Not published to the host: an existing Redis already runs on :6379 locally.
+    # Container-to-container traffic uses redis:6379 on the compose network.
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://streamsphere:streamsphere@db:5432/streamsphere?schema=public
+      REDIS_URL: redis://redis:6379
+      API_PORT: 3000
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      PLAYBACK_SIGNING_SECRET: ${PLAYBACK_SIGNING_SECRET}
+      PROCESSING_API_BASE_URL: http://processing:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:3000
+    ports:
+      - "3001:3001"
+    depends_on:
+      - api
+
+  processing:
+    build:
+      context: .
+      dockerfile: apps/processing/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://streamsphere:streamsphere@db:5432/streamsphere?schema=public
+      REDIS_URL: redis://redis:6379
+      USE_MOCK_TRANSCODER: "true"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
