@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, getAccessToken, setAccessToken, ApiClientError } from '@/lib/api';
@@ -63,10 +63,10 @@ export default function ContentDetailPage() {
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-2">
                   {metaParts.map((part, i) => (
-                    <>
+                    <React.Fragment key={i}>
                       {part}
                       {i < metaParts.length - 1 && <span className="text-neutral-600">·</span>}
-                    </>
+                    </React.Fragment>
                   ))}
                 </div>
                 <h1 className="text-3xl font-bold text-white">{content.title}</h1>
