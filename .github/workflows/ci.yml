@@ -10,6 +10,18 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    name: Lint (API)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+      - run: npm ci --workspace apps/api
+      - run: npm run lint --workspace apps/api
+
   api:
     name: API (Jest + Supertest)
     runs-on: ubuntu-latest
