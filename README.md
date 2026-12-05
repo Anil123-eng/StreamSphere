@@ -8,7 +8,7 @@ platform. It is organised as a monorepo with clear service boundaries:
 | Service | Path | Responsibility | System of record for |
 | --- | --- | --- | --- |
 | **web** | `apps/web` | Next.js App Router UI (discovery, player, playlists, account, admin) | — (no authoritative data) |
-| **api** | `apps/api` | Express REST business API (catalog, auth, entitlements, playback sessions, subscriptions, playlists, watch history) | Catalog, users, subscriptions, entitlements, playback sessions, progress, playlists |
+| **api** | `apps/api` | Express REST business API (catalog, auth, entitlements, playback sessions, subscriptions, playlists, watch history) + BullMQ background job worker | Catalog, users, subscriptions, entitlements, playback sessions, progress, playlists |
 | **processing** | `apps/processing` | FastAPI service (metadata extraction, thumbnails, validation, job orchestration, recommendations/analytics) | Processing job *results* and recommendation *cache* (derived data only) |
 | **db** | `packages/db` | Prisma schema + migrations (PostgreSQL system of record) | All authoritative entities |
 
@@ -24,14 +24,14 @@ accounts (see `apps/api/src/integrations`).
             |   Next.js (web)   |  HTTPS   |  Express (api)    |
             |  TanStack Query   | <------> |  REST + JWT/RBAC  |
             +-------------------+          +---------+---------+
-                                                   |  Prisma
-                                                   v
+                                                       |  Prisma
+                                                       v
             +-------------------+          +-------------------+
             |  FastAPI (proc)   | <------> |   PostgreSQL 16   |
             |  jobs + reco      |  HTTP    |  (system record)  |
             +-------------------+          +-------------------+
-                                                   ^
-                                                   | BullMQ
+                                                    ^
+                                                    | BullMQ
             +-------------------+          +-------------------+
             |   Redis 7 cache   | <------> |  processing worker|
             +-------------------+          +-------------------+
@@ -69,10 +69,16 @@ for design decisions and trade-offs.
 ## Testing
 
 ```bash
-npm test              # api (Jest + Supertest) + web (Vitest + RTL)
-python -m pytest      # processing (pytest + HTTPX)
-npm run test:e2e      # Playwright end-to-end (requires running stack)
+npm run test:api     # api (Jest + Supertest) — 20 passing
+npm run test:web     # web (Vitest + RTL) — 6 passing
+npm run test:proc    # processing (pytest) — 15 passing, 7 skipped (CI uses Python 3.11 + pytest-asyncio)
+npm run lint         # API ESLint — 0 errors
+npm test             # api + web combined
 ```
+
+## CI/CD
+
+GitHub Actions runs on push/PR to `main`: lint → api (Jest+Supertest, PostgreSQL service, Prisma migrations+seed) → web (Vitest+production build) → processing (pytest, Python 3.11) → docker compose validation. See `.github/workflows/ci.yml`.
 
 ## License
 
