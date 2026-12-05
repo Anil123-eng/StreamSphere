@@ -10,6 +10,23 @@ import { enqueueProcessingJob } from '../../lib/bullmq';
 
 export const assetsRouter = Router();
 
+// Public: serve media asset files (e.g. poster thumbnails) from local storage.
+// No authentication required so frontend can load poster images directly.
+assetsRouter.get(
+  '/:storageKey',
+  asyncHandler(async (req, res) => {
+    const { storageKey } = req.params;
+    const asset = await prisma.mediaAsset.findFirst({
+      where: { storageKey, status: 'READY' },
+    });
+    if (!asset) throw errors.notFound('Asset not found');
+    const buffer = await storage.get(storageKey);
+    res.setHeader('content-type', asset.mimeType);
+    res.setHeader('cache-control', 'public, max-age=31536000, immutable');
+    res.send(buffer);
+  }),
+);
+
 // In-memory upload for sandbox; production streams to object storage.
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 

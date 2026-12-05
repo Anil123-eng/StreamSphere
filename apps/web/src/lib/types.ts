@@ -8,6 +8,15 @@ export interface Category {
   slug: string;
 }
 
+export interface MediaAsset {
+  id: string;
+  contentId: string;
+  kind: 'SOURCE' | 'RENDITION' | 'THUMBNAIL' | 'CAPTION';
+  storageKey: string;
+  mimeType: string;
+  status: 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED';
+}
+
 export interface Content {
   id: string;
   title: string;
@@ -24,6 +33,7 @@ export interface Content {
   maturityRating?: string | null;
   durationSeconds?: number | null;
   thumbnailAssetId?: string | null;
+  assets?: MediaAsset[];
   categories?: { category: Category }[];
 }
 

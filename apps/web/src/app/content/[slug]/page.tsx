@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { api, getAccessToken, setAccessToken, ApiClientError } from '@/lib/api';
+import { api, BASE, getAccessToken, setAccessToken, ApiClientError } from '@/lib/api';
 import type { Content, PlaybackSession } from '@/lib/types';
 import { Navbar } from '@/components/Navbar';
 import { Spinner, ErrorState } from '@/components/States';
@@ -29,6 +29,12 @@ function posterDataUri(content: Content): string {
 }
 
 function posterUrl(content: Content): string {
+  const thumbnail = content.assets?.find(
+    (a) => a.kind === 'THUMBNAIL' && a.status === 'READY' && a.storageKey
+  );
+  if (thumbnail) {
+    return `${BASE}/api/assets/${thumbnail.storageKey}`;
+  }
   return posterDataUri(content);
 }
 
