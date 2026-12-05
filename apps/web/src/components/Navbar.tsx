@@ -34,7 +34,10 @@ export function Navbar() {
             );
           })}
         </ul>
-        <div className="ml-auto">
+        <div className="ml-auto gap-3 flex">
+          <Link href="/register" className="rounded border border-neutral-600 bg-transparent px-3 py-1.5 text-sm font-semibold text-neutral-300 hover:text-white hover:bg-neutral-800">
+            Register
+          </Link>
           <Link href="/login" className="rounded bg-brand px-3 py-1.5 text-sm font-semibold hover:bg-brand-dark">
             Sign in
           </Link>

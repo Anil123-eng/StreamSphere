@@ -76,6 +76,7 @@ model Content {
   type           ContentType   @default(MOVIE)
   status         ContentStatus @default(DRAFT)
   genre          String?
+  language       String?
   releaseYear    Int?
   maturityRating String?
   durationSeconds Int?

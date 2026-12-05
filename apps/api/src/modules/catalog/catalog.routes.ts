@@ -13,6 +13,7 @@ const contentCreate = z.object({
   description: z.string().max(4000).optional(),
   type: z.enum(['MOVIE', 'SERIES', 'EPISODE']).default('MOVIE'),
   genre: z.string().max(80).optional(),
+  language: z.string().max(80).optional(),
   releaseYear: z.number().int().min(1900).max(2100).optional(),
   maturityRating: z.string().max(20).optional(),
   durationSeconds: z.number().int().min(0).optional(),
@@ -27,6 +28,7 @@ catalogRouter.get(
     const where: any = { status: ContentStatus.PUBLISHED };
     if (typeof req.query.type === 'string') where.type = req.query.type;
     if (typeof req.query.genre === 'string') where.genre = req.query.genre;
+    if (typeof req.query.language === 'string') where.language = req.query.language;
     if (typeof req.query.q === 'string' && req.query.q.trim()) {
       where.OR = [
         { title: { contains: req.query.q.trim(), mode: 'insensitive' } },

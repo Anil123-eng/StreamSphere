@@ -16,6 +16,7 @@ export interface Content {
   type: 'MOVIE' | 'SERIES' | 'EPISODE';
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   genre?: string | null;
+  language?: string | null;
   releaseYear?: number | null;
   maturityRating?: string | null;
   durationSeconds?: number | null;

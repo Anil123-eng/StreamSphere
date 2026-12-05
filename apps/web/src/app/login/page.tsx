@@ -66,6 +66,12 @@ export default function LoginPage() {
         <p className="mt-4 text-xs text-neutral-500">
           Demo: viewer@streamsphere.test / Password123!
         </p>
+        <p className="mt-6 text-sm text-neutral-400">
+          Don't have an account?{' '}
+          <a href="/register" className="text-brand hover:underline">
+            Create account
+          </a>
+        </p>
       </main>
     </>
   );
