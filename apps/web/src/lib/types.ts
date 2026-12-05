@@ -17,6 +17,8 @@ export interface Content {
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   genre?: string | null;
   language?: string | null;
+  country?: string | null;
+  posterUrl?: string | null;
   releaseYear?: number | null;
   maturityRating?: string | null;
   durationSeconds?: number | null;

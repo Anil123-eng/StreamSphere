@@ -2,183 +2,271 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { api } from '@/lib/api';
 import type { Content, Paginated } from '@/lib/types';
 import { Navbar } from '@/components/Navbar';
 import { ContentCard } from '@/components/ContentCard';
 import { Spinner, EmptyState, ErrorState } from '@/components/States';
 
-const PAGE_SIZE = 24;
+type PosterSize = 'small' | 'medium' | 'large';
 
-export default function BrowsePage() {
+const SIZE_LABELS: Record<PosterSize, string> = {
+  small: 'Small',
+  medium: 'Medium',
+  large: 'Large',
+};
+
+const CATEGORIES: Array<{
+  key: string;
+  label: string;
+  filter: (c: Content) => boolean;
+}> = [
+  {
+    key: 'telugu',
+    label: 'Telugu',
+    filter: (c) => c.language === 'Telugu',
+  },
+  {
+    key: 'hindi',
+    label: 'Hindi',
+    filter: (c) => c.language === 'Hindi',
+  },
+  {
+    key: 'hollywood',
+    label: 'Hollywood',
+    filter: (c) => c.language === 'English' && c.country !== 'India',
+  },
+  {
+    key: 'south-indian',
+    label: 'South Indian',
+    filter: (c) =>
+      c.language === 'Tamil' || c.language === 'Malayalam' || c.language === 'Kannada',
+  },
+];
+
+export default function HomePage() {
+  const [size, setSize] = useState<PosterSize>('medium');
   const [query, setQuery] = useState('');
-  const [genreFilter, setGenreFilter] = useState<string>('');
-  const [languageFilter, setLanguageFilter] = useState<string>('');
-  const [page, setPage] = useState(1);
+
+  // Load saved size preference.
+  useEffect(() => {
+    const saved =
+      typeof window !== 'undefined' && typeof localStorage !== 'undefined'
+        ? localStorage.getItem('ss_poster_size')
+        : null;
+    if (saved === 'small' || saved === 'medium' || saved === 'large') {
+      setSize(saved);
+    }
+  }, []);
 
   const fetchCatalog = useCallback(async () => {
     const data = await api<Paginated<Content>>('/api/catalog', {
       query: {
         q: query || undefined,
-        genre: genreFilter || undefined,
-        language: languageFilter || undefined,
-        limit: PAGE_SIZE,
-        page,
+        limit: 200,
       },
     });
     return data;
-  }, [query, genreFilter, languageFilter, page]);
+  }, [query]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['catalog', query, genreFilter, languageFilter, page],
+    queryKey: ['catalog-home', query],
     queryFn: fetchCatalog,
   });
 
-  // Derive genres/languages from loaded items for filter chips.
-  const genres = Array.from(
-    new Set((data?.items ?? []).map((c) => c.genre).filter(Boolean))
-  ).sort() as string[];
+  const movies: Content[] = data?.items ?? [];
 
-  const languages = Array.from(
-    new Set((data?.items ?? []).map((c) => c.language).filter(Boolean))
-  ).sort() as string[];
+  // Categorize movies for the four primary sections.
+  const categorized = CATEGORIES.map((cat) => ({
+    ...cat,
+    items: movies.filter(cat.filter),
+  }));
 
-  // Group by genre for genre-based sections.
-  const byGenre = new Map<string, Content[]>();
-  (data?.items ?? []).forEach((c) => {
-    const g = c.genre ?? 'Other';
-    const arr = byGenre.get(g) ?? [];
-    arr.push(c);
-    byGenre.set(g, arr);
-  });
+  // Featured movie: first Hollywood or Telugu movie with a poster.
+  const featured = movies.find(
+    (c) =>
+      (c.language === 'English' && c.country !== 'India') ||
+      c.language === 'Telugu' ||
+      c.language === 'Hindi'
+  );
 
-  const resetPage = () => setPage(1);
+  const sizeDims: Record<PosterSize, { w: number; h: number }> = {
+    small: { w: 150, h: 225 },
+    medium: { w: 200, h: 300 },
+    large: { w: 260, h: 390 },
+  };
+  const dims = sizeDims[size];
 
-  useEffect(() => {
-    if (query || genreFilter || languageFilter) resetPage();
-  }, [query, genreFilter, languageFilter]);
+  const resetQuery = () => setQuery('');
+
+  if (isLoading && !data) {
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-slate-950 flex items-center justify-center">
+          <Spinner label="Loading catalog…" />
+        </main>
+      </>
+    );
+  }
+  if (error) {
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-slate-950 flex items-center justify-center py-20">
+          <ErrorState message="Could not load the catalog. Please try again." />
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
       <Navbar />
-      <main className="mx-auto max-w-7xl px-4 py-6">
-        <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-white">Browse</h1>
-            {data && (
-              <p className="mt-1 text-neutral-400 text-sm">
-                {data.total} titles · {data.page} of {data.totalPages}
-              </p>
-            )}
-          </div>
-          <div className="relative w-full md:w-96">
-            <input
-              type="search"
-              aria-label="Search titles"
-              placeholder="Search titles, genres, languages…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full rounded border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-sm outline-none focus:border-brand"
-            />
-          </div>
-        </div>
+      <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-100">
+        {/* Hero / Featured */}
+        {featured && (
+          <section className="relative px-4 py-8">
+            <div className="relative h-64 lg:h-80 w-full rounded-2xl overflow-hidden bg-slate-800 shadow-2xl shadow-red-900/20">
+              <img
+                src={fallbackPoster(featured, 'large')}
+                alt={featured.title}
+                className="w-full h-full object-cover"
+                loading="lazy"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = fallbackPoster(featured, 'large');
+                }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-900/40 to-transparent"></div>
+              <div className="absolute bottom-0 left-0 right-0 p-6 lg:p-8">
+                <span className="inline-block px-3 py-1 rounded-full bg-red-600/90 text-xs font-semibold text-white tracking-wide mb-3">
+                  Featured
+                </span>
+                <h1 className="text-3xl lg:text-5xl font-bold text-white mb-2 leading-tight">
+                  {featured.title}
+                </h1>
+                <p className="text-sm lg:text-base text-slate-300 mb-4 line-clamp-2 max-w-2xl">
+                  {featured.description}
+                </p>
+                <div className="flex items-center gap-4 text-sm text-slate-400">
+                  <span>{featured.releaseYear ?? '—'}</span>
+                  <span>·</span>
+                  <span>{featured.language ?? '—'}</span>
+                  <span>·</span>
+                  <span>{featured.country ?? '—'}</span>
+                  <span>·</span>
+                  <span>{featured.genre ?? '—'}</span>
+                </div>
+                <div className="mt-6 flex gap-3">
+                  <Link
+                    href={`/content/${featured.slug}`}
+                    className="flex-1 rounded bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition text-center"
+                  >
+                    Watch Details
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
-        {/* Filter chips */}
-        <div className="flex flex-wrap gap-2 mb-6">
-          <button
-            onClick={() => { setGenreFilter(''); setLanguageFilter(''); setQuery(''); }}
-            className={`px-3 py-1.5 rounded-full text-sm ${
-              !genreFilter && !languageFilter
-                ? 'bg-brand text-white'
-                : 'bg-neutral-800 border border-neutral-600 text-neutral-300 hover:bg-neutral-700'
-            }`}
-          >
-            All
-          </button>
-          {genres.map((g) => (
-            <button
-              key={g}
-              onClick={() => setGenreFilter(g)}
-              className={`px-3 py-1.5 rounded-full text-sm border ${
-                genreFilter === g ? 'bg-brand border-brand text-white' : 'border-neutral-600 bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
-              }`}
-            >
-              {g}
-            </button>
-          ))}
-          {languages.map((l) => (
-            <button
-              key={l}
-              onClick={() => setLanguageFilter(l)}
-              className={`px-3 py-1.5 rounded-full text-sm border ${
-                languageFilter === l ? 'bg-brand border-brand text-white' : 'border-neutral-600 bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
-              }`}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
-
-        {/* Content area */}
-        {isLoading && !data ? (
-          <div className="flex items-center justify-center py-20">
-            <Spinner label="Loading catalog…" />
-          </div>
-        ) : error ? (
-          <div className="flex items-center justify-center py-20">
-            <ErrorState message="Could not load the catalog. Please try again." />
-          </div>
-        ) : !data || data.items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <EmptyState message="No movies match your search or filters." />
-          </div>
-        ) : (
-          <>
-            {/* Genre sections */}
-            {[...byGenre.entries()].map(([genre, items]) => (
-              <section key={genre} className="mb-10">
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-xl font-semibold text-neutral-200">{genre}</h2>
+        {/* Search + Size controls */}
+        <div className="px-4 py-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="relative w-full lg:w-96">
+              <input
+                type="search"
+                aria-label="Search titles"
+                placeholder="Search titles, genres, languages…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
+              />
+              {query && (
+                <button
+                  onClick={resetQuery}
+                  className="absolute right-3 top-3 text-slate-400 hover:text-white"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2 bg-slate-900 rounded-lg border border-slate-700 px-3 py-2">
+              <span className="text-xs text-slate-400">Poster size:</span>
+              {['small', 'medium', 'large'].map((s) => {
+                const sz = s as PosterSize;
+                return (
                   <button
-                    onClick={() => setGenreFilter(genre)}
-                    className="text-sm text-brand hover:underline"
+                    key={sz}
+                    onClick={() => {
+                      setSize(sz);
+                      if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+                        localStorage.setItem('ss_poster_size', sz);
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded text-xs font-medium transition ${
+                      size === sz
+                        ? 'bg-red-600 text-white'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    {SIZE_LABELS[sz]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Four primary categories */}
+        <div className="px-4 pb-12">
+          {categorized.map((cat) => {
+            const items = cat.items.slice(0, 12);
+            if (items.length === 0) return null;
+            return (
+              <section key={cat.key} className="mb-12">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-2xl font-bold text-white tracking-tight">{cat.label}</h2>
+                  <Link
+                    href={`/browse?${cat.key === 'hollywood' ? 'language=English' : `language=${cat.label}`}`}
+                    className="text-sm text-red-400 font-medium hover:text-red-300 underline underline-offset-4"
                   >
                     View all →
-                  </button>
+                  </Link>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide sm:flex-nowrap">
                   {items.map((c) => (
-                    <ContentCard key={c.id} content={c} />
+                    <ContentCard key={c.id} content={c} size={size} />
                   ))}
                 </div>
               </section>
-            ))}
-
-            {/* Pagination */}
-            {data.totalPages > 1 && (
-              <div className="mt-10 flex items-center justify-between text-sm text-neutral-400">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1 || !data.hasNext}
-                  className="px-4 py-1.5 rounded border border-neutral-700 bg-neutral-900 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Prev
-                </button>
-                <span className="mx-2">
-                  Page {data.page} of {data.totalPages}
-                </span>
-                <button
-                  onClick={() => setPage((p) => p + 1)}
-                  disabled={!data.hasNext}
-                  className="px-4 py-1.5 rounded border border-neutral-700 bg-neutral-900 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
-              </div>
-            )}
-          </>
-        )}
+            );
+          })}
+        </div>
       </main>
     </>
   );
+}
+
+function fallbackPoster(content: Content, size: 'small' | 'medium' | 'large'): string {
+  const dims: Record<string, { w: number; h: number }> = {
+    small: { w: 150, h: 225 },
+    medium: { w: 200, h: 300 },
+    large: { w: 260, h: 390 },
+  };
+  const d = dims[size];
+  const gradient =
+    content.language === 'Hindi'
+      ? 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)'
+      : content.language === 'Telugu'
+      ? 'linear-gradient(135deg, #2d1b3a 0%, #4a1a4a 50%, #1a1a2e 100%)'
+      : content.country === 'India' ||
+        content.language === 'Tamil' ||
+        content.language === 'Malayalam' ||
+        content.language === 'Kannada'
+      ? 'linear-gradient(135deg, #1e2a38 0%, #2d3a4a 50%, #1a1a2e 100%)'
+      : 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)';
+
+  return `https://placehold.co/${d.w}x${d.h}?text=${encodeURIComponent(content.title)}&font=roboto&text_color=ffffff&bg_color=${encodeURIComponent(gradient)}`;
 }

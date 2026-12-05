@@ -20,6 +20,16 @@ function slugify(title: string): string {
     .replace(/^-|-$/g, '');
 }
 
+function countryForLanguage(language: string): string {
+  const indian = ['Hindi', 'Telugu', 'Tamil', 'Malayalam', 'Kannada'];
+  if (indian.includes(language)) return 'India';
+  if (language === 'English') return 'United States';
+  if (language === 'French') return 'France';
+  if (language === 'Spanish') return 'Spain';
+  if (language === 'Japanese') return 'Japan';
+  return 'Unknown';
+}
+
 async function main() {
   const passwordHash = await bcrypt.hash('Password123!', 10);
 
@@ -1317,24 +1327,33 @@ async function main() {
   console.log(`Seeding ${titles.length} movies across ${categories.length} categories...`);
 
   let created = 0;
-  let skipped = 0;
+  let updated = 0;
 
   for (const t of titles) {
-    const existing = await prisma.content.findUnique({ where: { slug: slugify(t.title) } });
-    if (existing) {
-      skipped++;
-      continue;
-    }
-
-    const content = await prisma.content.create({
-      data: {
+    const slug = slugify(t.title);
+    const content = await prisma.content.upsert({
+      where: { slug },
+      update: {
         title: t.title,
-        slug: slugify(t.title),
+        description: t.description,
+        genre: t.genre,
+        language: t.language,
+        country: countryForLanguage(t.language),
+        posterUrl: null,
+        releaseYear: t.year,
+        maturityRating: t.rating,
+        durationSeconds: t.durationSeconds,
+      },
+      create: {
+        title: t.title,
+        slug,
         description: t.description,
         type: ContentType.MOVIE,
         status: ContentStatus.PUBLISHED,
         genre: t.genre,
         language: t.language,
+        country: countryForLanguage(t.language),
+        posterUrl: null,
         releaseYear: t.year,
         maturityRating: t.rating,
         durationSeconds: t.durationSeconds,
@@ -1346,40 +1365,45 @@ async function main() {
             .map((c) => ({ categoryId: c!.id })),
         },
       },
-      include: { categories: { include: { category: true } } },
     });
+
+    if (content.posterUrl === null) updated++;
 
     // Create source asset + rendition + thumbnail for each movie.
-    const asset = await prisma.mediaAsset.create({
-      data: {
-        contentId: content.id,
-        kind: AssetKind.SOURCE,
-        storageKey: `media/${content.slug}/source.mp4`,
-        mimeType: 'video/mp4',
-        sizeBytes: BigInt(1024 * 1024 * 120),
-        checksum: `sha256:${content.slug}-source`,
-        status: AssetStatus.READY,
-        renditions: {
-          create: { resolution: '1920x1080', bitrateKbps: 5000, codec: 'h264', container: 'mp4' },
+    const existingAsset = await prisma.mediaAsset.findFirst({
+      where: { contentId: content.id, kind: AssetKind.SOURCE },
+    });
+    if (!existingAsset) {
+      const asset = await prisma.mediaAsset.create({
+        data: {
+          contentId: content.id,
+          kind: AssetKind.SOURCE,
+          storageKey: `media/${content.slug}/source.mp4`,
+          mimeType: 'video/mp4',
+          sizeBytes: BigInt(1024 * 1024 * 120),
+          checksum: `sha256:${content.slug}-source`,
+          status: AssetStatus.READY,
+          renditions: {
+            create: { resolution: '1920x1080', bitrateKbps: 5000, codec: 'h264', container: 'mp4' },
+          },
         },
-      },
-    });
+      });
 
-    await prisma.mediaAsset.create({
-      data: {
-        contentId: content.id,
-        kind: AssetKind.THUMBNAIL,
-        storageKey: `media/${content.slug}/thumb.jpg`,
-        mimeType: 'image/jpeg',
-        status: AssetStatus.READY,
-      },
-    });
+      await prisma.mediaAsset.create({
+        data: {
+          contentId: content.id,
+          kind: AssetKind.THUMBNAIL,
+          storageKey: `media/${content.slug}/thumb.jpg`,
+          mimeType: 'image/jpeg',
+          status: AssetStatus.READY,
+        },
+      });
 
-    await prisma.content.update({ where: { id: content.id }, data: { thumbnailAssetId: asset.id } });
-    created++;
+      await prisma.content.update({ where: { id: content.id }, data: { thumbnailAssetId: asset.id } });
+    }
   }
 
-  console.log(`Seed complete: ${created} new movies, ${skipped} already existed.`);
+  console.log(`Seed complete: ${created} new, ${updated} updated.`);
   console.log(`Demo users (password: Password123!):`);
   for (const u of users) console.log(`  ${u.role.padEnd(20)} ${u.email}`);
 }

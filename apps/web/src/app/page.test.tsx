@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import HomePage from '@/app/page';
 
@@ -21,7 +20,7 @@ describe('HomePage (catalog)', () => {
         ok: true,
         json: async () => ({
           data: {
-            items: [{ id: '1', title: 'Neon Horizon', slug: 'neon-horizon', type: 'MOVIE', status: 'PUBLISHED', releaseYear: 2025, genre: 'Sci-Fi' }],
+            items: [{ id: '1', title: 'Neon Horizon', slug: 'neon-horizon', type: 'MOVIE', status: 'PUBLISHED', releaseYear: 2025, genre: 'Sci-Fi', language: 'English', country: 'United States' }],
             page: 1,
             limit: 24,
             total: 1,
@@ -32,7 +31,7 @@ describe('HomePage (catalog)', () => {
       }),
     );
     renderWithClient(<HomePage />);
-    expect(await screen.findByText('Neon Horizon')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Neon Horizon', level: 1 })).toBeInTheDocument();
   });
 
   it('shows an error state on API failure (failure path)', async () => {
@@ -48,7 +47,8 @@ describe('HomePage (catalog)', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     renderWithClient(<HomePage />);
-    await userEvent.type(screen.getByLabelText('Search titles'), 'Neon');
+    const input = await screen.findByLabelText('Search titles');
+    fireEvent.change(input, { target: { value: 'Neon' } });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.objectContaining({}), expect.anything()));
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('q=Neon'))).toBe(true);
   });

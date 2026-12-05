@@ -77,6 +77,8 @@ model Content {
   status         ContentStatus @default(DRAFT)
   genre          String?
   language       String?
+  country        String?
+  posterUrl      String?
   releaseYear    Int?
   maturityRating String?
   durationSeconds Int?
@@ -97,6 +99,7 @@ model Content {
 
   @@index([status, type])
   @@index([genre])
+  @@index([language])
   @@index([seriesId])
   @@index([publishedAt])
 }
