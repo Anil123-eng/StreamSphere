@@ -30,6 +30,19 @@ function countryForLanguage(language: string): string {
   return 'Unknown';
 }
 
+function backdropUrlFor(title: string, language: string): string {
+  const gradient =
+    language === 'Hindi'
+      ? 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)'
+      : language === 'Telugu'
+      ? 'linear-gradient(135deg, #2d1b3a 0%, #4a1a4a 50%, #1a1a2e 100%)'
+      : language === 'Tamil' || language === 'Malayalam' || language === 'Kannada'
+      ? 'linear-gradient(135deg, #1e2a38 0%, #2d3a4a 50%, #1a1a2e 100%)'
+      : 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)';
+
+  return `https://placehold.co/1920x1080?text=${encodeURIComponent(title)}&font=roboto&text_color=ffffff&bg_color=${encodeURIComponent(gradient)}`;
+}
+
 async function main() {
   const passwordHash = await bcrypt.hash('Password123!', 10);
 
@@ -1340,6 +1353,7 @@ async function main() {
         language: t.language,
         country: countryForLanguage(t.language),
         posterUrl: null,
+        backdropUrl: backdropUrlFor(t.title, t.language),
         releaseYear: t.year,
         maturityRating: t.rating,
         durationSeconds: t.durationSeconds,
@@ -1354,6 +1368,7 @@ async function main() {
         language: t.language,
         country: countryForLanguage(t.language),
         posterUrl: null,
+        backdropUrl: backdropUrlFor(t.title, t.language),
         releaseYear: t.year,
         maturityRating: t.rating,
         durationSeconds: t.durationSeconds,

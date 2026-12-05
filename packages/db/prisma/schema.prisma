@@ -79,6 +79,7 @@ model Content {
   language       String?
   country        String?
   posterUrl      String?
+  backdropUrl    String?
   releaseYear    Int?
   maturityRating String?
   durationSeconds Int?

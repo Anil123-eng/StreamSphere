@@ -19,6 +19,7 @@ export interface Content {
   language?: string | null;
   country?: string | null;
   posterUrl?: string | null;
+  backdropUrl?: string | null;
   releaseYear?: number | null;
   maturityRating?: string | null;
   durationSeconds?: number | null;

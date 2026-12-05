@@ -45,6 +45,22 @@ const CATEGORIES: Array<{
   },
 ];
 
+function fallbackBackdrop(content: Content): string {
+  const gradient =
+    content.language === 'Hindi'
+      ? 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)'
+      : content.language === 'Telugu'
+      ? 'linear-gradient(135deg, #2d1b3a 0%, #4a1a4a 50%, #1a1a2e 100%)'
+      : content.country === 'India' ||
+        content.language === 'Tamil' ||
+        content.language === 'Malayalam' ||
+        content.language === 'Kannada'
+      ? 'linear-gradient(135deg, #1e2a38 0%, #2d3a4a 50%, #1a1a2e 100%)'
+      : 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)';
+
+  return `https://placehold.co/1920x1080?text=${encodeURIComponent(content.title)}&font=roboto&text_color=ffffff&bg_color=${encodeURIComponent(gradient)}`;
+}
+
 export default function HomePage() {
   const [size, setSize] = useState<PosterSize>('medium');
   const [query, setQuery] = useState('');
@@ -83,13 +99,25 @@ export default function HomePage() {
     items: movies.filter(cat.filter),
   }));
 
-  // Featured movie: first Hollywood or Telugu movie with a poster.
+  // Featured movie: first Hollywood or Telugu movie with a backdrop.
   const featured = movies.find(
+    (c) =>
+      ((c.language === 'English' && c.country !== 'India') ||
+        c.language === 'Telugu' ||
+        c.language === 'Hindi') &&
+      !!c.backdropUrl
+  ) ?? movies.find(
     (c) =>
       (c.language === 'English' && c.country !== 'India') ||
       c.language === 'Telugu' ||
       c.language === 'Hindi'
   );
+
+  // Latest Releases: sort by releaseYear descending, newest first.
+  const latestReleases = movies
+    .filter((c) => c.releaseYear !== null)
+    .sort((a, b) => (b.releaseYear ?? 0) - (a.releaseYear ?? 0))
+    .slice(0, 12);
 
   const sizeDims: Record<PosterSize, { w: number; h: number }> = {
     small: { w: 150, h: 225 },
@@ -128,18 +156,18 @@ export default function HomePage() {
         {/* Hero / Featured */}
         {featured && (
           <section className="relative px-4 py-8">
-            <div className="relative h-64 lg:h-80 w-full rounded-2xl overflow-hidden bg-slate-800 shadow-2xl shadow-red-900/20">
+            <div className="relative h-72 lg:h-96 w-full rounded-2xl overflow-hidden bg-slate-800 shadow-2xl shadow-red-900/30">
               <img
-                src={fallbackPoster(featured, 'large')}
+                src={featured.backdropUrl ?? fallbackBackdrop(featured)}
                 alt={featured.title}
                 className="w-full h-full object-cover"
-                loading="lazy"
+                loading="eager"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = fallbackPoster(featured, 'large');
+                  (e.target as HTMLImageElement).src = fallbackBackdrop(featured);
                 }}
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-900/40 to-transparent"></div>
-              <div className="absolute bottom-0 left-0 right-0 p-6 lg:p-8">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pt-40"></div>
+              <div className="absolute bottom-0 left-0 right-0 p-6 lg:p-8 pb-10">
                 <span className="inline-block px-3 py-1 rounded-full bg-red-600/90 text-xs font-semibold text-white tracking-wide mb-3">
                   Featured
                 </span>
@@ -167,6 +195,26 @@ export default function HomePage() {
                   </Link>
                 </div>
               </div>
+            </div>
+          </section>
+        )}
+
+        {/* Latest Releases */}
+        {latestReleases.length > 0 && (
+          <section className="px-4 py-8">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-white tracking-tight">Latest Releases</h2>
+              <Link
+                href="/"
+                className="text-sm text-red-400 font-medium hover:text-red-300 underline underline-offset-4"
+              >
+                View all →
+              </Link>
+            </div>
+            <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide sm:flex-nowrap">
+              {latestReleases.map((c) => (
+                <ContentCard key={c.id} content={c} size={size} />
+              ))}
             </div>
           </section>
         )}
@@ -247,26 +295,4 @@ export default function HomePage() {
       </main>
     </>
   );
-}
-
-function fallbackPoster(content: Content, size: 'small' | 'medium' | 'large'): string {
-  const dims: Record<string, { w: number; h: number }> = {
-    small: { w: 150, h: 225 },
-    medium: { w: 200, h: 300 },
-    large: { w: 260, h: 390 },
-  };
-  const d = dims[size];
-  const gradient =
-    content.language === 'Hindi'
-      ? 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)'
-      : content.language === 'Telugu'
-      ? 'linear-gradient(135deg, #2d1b3a 0%, #4a1a4a 50%, #1a1a2e 100%)'
-      : content.country === 'India' ||
-        content.language === 'Tamil' ||
-        content.language === 'Malayalam' ||
-        content.language === 'Kannada'
-      ? 'linear-gradient(135deg, #1e2a38 0%, #2d3a4a 50%, #1a1a2e 100%)'
-      : 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)';
-
-  return `https://placehold.co/${d.w}x${d.h}?text=${encodeURIComponent(content.title)}&font=roboto&text_color=ffffff&bg_color=${encodeURIComponent(gradient)}`;
 }
