@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, BASE, getAccessToken, setAccessToken, ApiClientError } from '@/lib/api';
@@ -43,6 +43,7 @@ export default function ContentDetailPage() {
   const slug = params.slug;
   const [session, setSession] = useState<PlaybackSession | null>(null);
   const [playError, setPlayError] = useState<string | null>(null);
+  const posterRecovered = useRef(false);
 
   const { data: content, isLoading, error } = useQuery({
     queryKey: ['content', slug],
@@ -84,6 +85,11 @@ export default function ContentDetailPage() {
                   alt={content.title}
                   className="w-full h-full object-cover"
                   loading="lazy"
+                  onError={(e) => {
+                    if (posterRecovered.current) return;
+                    posterRecovered.current = true;
+                    (e.target as HTMLImageElement).src = posterDataUri(content);
+                  }}
                 />
               </div>
               <div className="flex-1">
