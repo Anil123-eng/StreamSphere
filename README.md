@@ -80,6 +80,35 @@ npm test             # api + web combined
 
 GitHub Actions runs on push/PR to `main`: lint → api (Jest+Supertest, PostgreSQL service, Prisma migrations+seed) → web (Vitest+production build) → processing (pytest, Python 3.11) → docker compose validation. See `.github/workflows/ci.yml`.
 
+## Observability
+
+- Structured JSON logs (pino) with request IDs and redaction of auth/token fields
+- `/health` — service liveness
+- `/ready` — database connectivity check
+- `/metrics` — Prometheus-compatible request/error/latency counters
+- Graceful shutdown on SIGTERM/SIGINT
+
+## Deployment
+
+Local Docker Compose (development):
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+Production Docker Compose (requires real secrets via environment):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+```
+
+Set `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `PLAYBACK_SIGNING_SECRET`,
+`PAYMENT_WEBHOOK_SECRET`, `DATABASE_URL`, `REDIS_URL`, `CORS_ORIGINS`,
+`CDN_BASE_URL` before deploying. Cloud deployment (Assessment 14) is configured
+but not executed — requires provider account credentials and explicit approval.
+
 ## License
 
 MIT (reference / educational project).
+

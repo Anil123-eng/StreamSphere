@@ -74,8 +74,9 @@ start a session, revoke/expire it, then replay the captured token → `401`.
 - **Errors:** single envelope `{ ok:false, error:{ code, message, details }, requestId }`;
   stack traces never leave the server.
 - **Observability:** `pino` structured logs with request ids, redaction of
-  auth/cookie/token fields; `/health` and `/ready` (DB check); graceful shutdown
-  drains connections then disconnects Prisma.
+  auth/cookie/token fields; `/health` (liveness) and `/ready` (DB check) plus
+  `/metrics` (Prometheus-compatible request/error/latency counters); graceful
+  shutdown drains connections then disconnects Prisma.
 - **Security:** `helmet`, CORS, server-side Zod validation on all inputs, RBAC
   (`authenticate` + `authorize`), least-privilege routes, secrets only via env
   (`.env.example` committed, `.env` ignored).

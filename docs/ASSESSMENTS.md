@@ -14,12 +14,12 @@ listed. A partial/mock integration is explicitly labelled.
 | 06 | FastAPI recommendations | `apps/processing/app/recommendations.py`, `app/main.py`, `app/schemas.py` | `tests/test_recommendations.py`, `tests/test_api.py` | ✅ Working (accepts real catalog/history, sample fallback) |
 | 07 | Playback session engine | `modules/playback/playback.routes.ts` | `playback.test.ts` | ✅ Working |
 | 08 | Media integrations | `apps/api/src/integrations/**` | webhook idempotency in `subscriptions` flow | ✅ Sandbox drivers (local storage, CDN mock, transcoding client, sandbox payments, console email) |
-| 09 | Docker infrastructure | `docker-compose.yml`, `*/Dockerfile` | `docker compose config` passes | ✅ Working (config validated; builds verified via CI) |
+| 09 | Docker infrastructure | `docker-compose.yml`, `*/Dockerfile`, `docker-compose.prod.yml` | `docker compose config` passes | ✅ Working (config validated; builds verified via CI + local) |
 | 10 | Git media workflow | repo history, this file, `docs/ARCHITECTURE.md` | — | ✅ Process (main branch, origin configured) |
 | 11 | Streaming CI/CD | `.github/workflows/ci.yml` | runs lint/api/web/processing/docker suites | ✅ Working (lint, tests, builds, compose validation) |
 | 12 | Streaming testing | `apps/api/tests/**` (expired sub, token replay, device limit, progress) | 20 passing | ✅ Working |
-| 13 | API documentation | `apps/api/src/openapi.ts`, `/api/docs`, Postman | — | ✅ Working |
-| 14 | Streaming deployment | `docker-compose.yml` (+ prod notes in README) | — | ⚠️ Local/staging config; cloud deploy steps documented, not executed |
+| 13 | API documentation | `apps/api/src/openapi.ts`, `/api/docs`, Postman, `/metrics` | — | ✅ Working |
+| 14 | Streaming deployment | `docker-compose.yml`, `docker-compose.prod.yml` | — | ⚠️ Local/staging config; cloud deploy steps documented, not executed |
 | 15 | Incident simulation | `docs/INCIDENTS.md` | failure-path tests referenced | ✅ Runbook + regression tests |
 
 ## New infrastructure
@@ -29,7 +29,9 @@ listed. A partial/mock integration is explicitly labelled.
 | BullMQ background job worker | `apps/api/src/lib/bullmq.ts` | `apps/api/tests/` (via upload flow) |
 | ESLint v9 flat config | `apps/api/eslint.config.js` | — (0 errors, 11 warnings) |
 | Rate limiting | `apps/api/src/app.ts` (express-rate-limit) | — |
+| Metrics endpoint | `apps/api/src/lib/metrics.ts`, `GET /metrics` | — |
 | Processing npm workspace | `apps/processing/package.json` | `npm run test:proc` |
+| Production compose | `docker-compose.prod.yml` | `docker compose -f docker-compose.yml -f docker-compose.prod.yml config` |
 
 ## How to demonstrate (local)
 
@@ -44,6 +46,7 @@ npm run dev                     # web :3001, api :3000, processing :8000
 - UI: http://localhost:3001 (sign in `viewer@streamsphere.test` / `Password123!`)
 - API docs: http://localhost:3000/api/docs
 - Processing docs: http://localhost:8000/docs
+- Metrics: http://localhost:3000/metrics
 
 ## Test evidence
 
@@ -62,5 +65,7 @@ npm run lint         # API ESLint: 0 errors
   integration (per submission standard).
 - Cloud deployment (Assessment 14) is configured (containers, HTTPS via reverse
   proxy notes) but not executed on a live VM in this environment.
-- BullMQ worker requires Redis; jobs remain QUEUED in PostgreSQL until Redis is
-  available and the worker processes them.
+- BullMQ worker runs embedded in the API server (started in `server.ts`);
+  jobs remain QUEUED in PostgreSQL until Redis is available and the worker
+  processes them.
+- Metrics are process-local in-memory counters (reset on restart).

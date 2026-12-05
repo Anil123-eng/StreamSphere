@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { config } from './config';
 import { logger } from './lib/logger';
+import { metrics } from './lib/metrics';
 import { errorHandler } from './lib/errors';
 import { requestId } from './middleware/requestId';
 import { authRouter } from './modules/auth/auth.routes';
@@ -45,14 +46,21 @@ export function createApp() {
     app.use((req, res, next) => {
       const started = Date.now();
       res.on('finish', () => {
+        const ms = Date.now() - started;
         logger.info(
-          { method: req.method, path: req.path, status: res.statusCode, ms: Date.now() - started, requestId: (req as any).requestId },
+          { method: req.method, path: req.path, status: res.statusCode, ms, requestId: (req as any).requestId },
           'request',
         );
+        metrics.recordRequest(req.method, req.path, res.statusCode, ms / 1000);
       });
       next();
     });
   }
+
+  // Prometheus-compatible metrics endpoint.
+  app.get('/metrics', (_req, res) => {
+    res.type('text/plain').send(metrics.toPrometheusText());
+  });
 
   // Health / readiness.
   app.get('/health', (_req, res) => res.json({ ok: true, data: { status: 'ok' } }));
