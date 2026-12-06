@@ -10,27 +10,9 @@ import { enqueueProcessingJob } from '../../lib/bullmq';
 
 export const assetsRouter = Router();
 
-// Public: serve media asset files (e.g. poster thumbnails) from local storage.
-// No authentication required so frontend can load poster images directly.
-assetsRouter.get(
-  '/:storageKey',
-  asyncHandler(async (req, res) => {
-    const { storageKey } = req.params;
-    const asset = await prisma.mediaAsset.findFirst({
-      where: { storageKey, status: 'READY' },
-    });
-    if (!asset) throw errors.notFound('Asset not found');
-    const buffer = await storage.get(storageKey);
-    res.setHeader('content-type', asset.mimeType);
-    res.setHeader('cache-control', 'public, max-age=31536000, immutable');
-    res.send(buffer);
-  }),
-);
-
-// In-memory upload for sandbox; production streams to object storage.
+// Media Ops / Editor / Admin: upload a source asset and enqueue processing.
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
-// Media Ops / Editor / Admin: upload a source asset and enqueue processing.
 assetsRouter.post(
   '/upload',
   authenticate,
@@ -81,5 +63,24 @@ assetsRouter.get(
   asyncHandler(async (req: AuthedRequest, res) => {
     const jobs = await prisma.processingJob.findMany({ where: { assetId: req.params.assetId }, orderBy: { submittedAt: 'desc' } });
     res.json({ ok: true, data: jobs });
+  }),
+);
+
+// Public: serve media asset files (e.g. poster thumbnails) from local storage.
+// Route uses (:path(*)) so storage keys with slashes (e.g. media/slug/thumb.jpg)
+// are matched correctly. Must be defined after /upload and /:assetId/status.
+// No authentication required so frontend can load poster images directly.
+assetsRouter.get(
+  '/:path(*)',
+  asyncHandler(async (req, res) => {
+    const { path: storageKey } = req.params;
+    const asset = await prisma.mediaAsset.findFirst({
+      where: { storageKey, status: 'READY' },
+    });
+    if (!asset) throw errors.notFound('Asset not found');
+    const buffer = await storage.get(storageKey);
+    res.setHeader('content-type', asset.mimeType);
+    res.setHeader('cache-control', 'public, max-age=31536000, immutable');
+    res.send(buffer);
   }),
 );
