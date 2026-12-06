@@ -9,10 +9,11 @@ async function contentIdBySlug(slug: string): Promise<string> {
 
 describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
   it('starts a session for an active subscriber (success path)', async () => {
-    const token = await (async () => {
-      const r = await request(app).post('/api/auth/login').send({ email: 'viewer@streamsphere.test', password: 'Password123!' });
-      return r.body.data.accessToken;
-    })();
+    const { email, token } = await registerAndLogin('playback-subscriber');
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    await prisma.subscription.create({
+      data: { userId: user.id, plan: 'PREMIUM', status: 'ACTIVE', startedAt: new Date(), expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30), autoRenew: true },
+    });
     const contentId = await contentIdBySlug('neon-horizon');
     const res = await request(app)
       .post('/api/playback/sessions')
@@ -23,7 +24,7 @@ describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
     expect(res.body.data.sessionId).toBeDefined();
 
     // cleanup session
-    await prisma.playbackSession.deleteMany({ where: { userId: (await prisma.user.findUniqueOrThrow({ where: { email: 'viewer@streamsphere.test' } })).id } });
+    await prisma.playbackSession.deleteMany({ where: { userId: user.id } });
   });
 
   it('rejects an expired subscriber (capstone: expired subscription)', async () => {
@@ -44,8 +45,7 @@ describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
   });
 
   it('rejects replaying an old playback token after the session is revoked (capstone)', async () => {
-    const login = await request(app).post('/api/auth/login').send({ email: 'viewer@streamsphere.test', password: 'Password123!' });
-    const token = login.body.data.accessToken;
+    const { token } = await registerAndLogin('playback-replay');
     const contentId = await contentIdBySlug('the-quiet-harbor');
     const start = await request(app)
       .post('/api/playback/sessions')
@@ -69,8 +69,7 @@ describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
   });
 
   it('rejects media request with a token for a different session (token/session binding)', async () => {
-    const login = await request(app).post('/api/auth/login').send({ email: 'viewer@streamsphere.test', password: 'Password123!' });
-    const token = login.body.data.accessToken;
+    const { token } = await registerAndLogin('playback-binding');
     const contentId = await contentIdBySlug('neon-horizon');
     const start = await request(app).post('/api/playback/sessions').set('Authorization', `Bearer ${token}`).send({ contentId, deviceId: randomUUID() });
     const { sessionId, playbackToken } = start.body.data;
@@ -81,9 +80,8 @@ describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
   });
 
   it('enforces the concurrent-device limit (boundary)', async () => {
-    const login = await request(app).post('/api/auth/login').send({ email: 'viewer@streamsphere.test', password: 'Password123!' });
-    const token = login.body.data.accessToken;
-    const userId = (await prisma.user.findUniqueOrThrow({ where: { email: 'viewer@streamsphere.test' } })).id;
+    const { email, token } = await registerAndLogin('playback-concurrent');
+    const userId = (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
     await prisma.playbackSession.deleteMany({ where: { userId } });
     const contentId = await contentIdBySlug('neon-horizon');
 
@@ -99,8 +97,8 @@ describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
   });
 
   it('rejects invalid playback payload (invalid input)', async () => {
-    const login = await request(app).post('/api/auth/login').send({ email: 'viewer@streamsphere.test', password: 'Password123!' });
-    const res = await request(app).post('/api/playback/sessions').set('Authorization', `Bearer ${login.body.data.accessToken}`).send({ contentId: 'nope' });
+    const { token } = await registerAndLogin('playback-invalid');
+    const res = await request(app).post('/api/playback/sessions').set('Authorization', `Bearer ${token}`).send({ contentId: 'nope' });
     expect(res.status).toBe(400);
   });
 });

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { app, login } from './helpers';
+import { app, login, registerAndLogin } from './helpers';
 
 describe('Catalog (Assessment 02)', () => {
   it('lists published content (success path)', async () => {
@@ -28,7 +28,7 @@ describe('Catalog (Assessment 02)', () => {
   });
 
   it('forbids a viewer from creating content (authorization)', async () => {
-    const token = await login('viewer@streamsphere.test');
+    const { token } = await registerAndLogin('catalog-viewer');
     const res = await request(app)
       .post('/api/catalog')
       .set('Authorization', `Bearer ${token}`)
@@ -37,7 +37,7 @@ describe('Catalog (Assessment 02)', () => {
   });
 
   it('lets an editor create and publish content (state transition)', async () => {
-    const token = await login('editor@streamsphere.test');
+    const token = await login('editor@streamsphere.test', 'Password123!');
     const slug = `test-${Date.now()}`;
     const create = await request(app)
       .post('/api/catalog')
@@ -56,7 +56,7 @@ describe('Catalog (Assessment 02)', () => {
   });
 
   it('rejects invalid content payload (invalid input)', async () => {
-    const token = await login('editor@streamsphere.test');
+    const token = await login('editor@streamsphere.test', 'Password123!');
     const res = await request(app)
       .post('/api/catalog')
       .set('Authorization', `Bearer ${token}`)

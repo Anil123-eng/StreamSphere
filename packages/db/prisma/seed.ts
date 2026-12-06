@@ -1,13 +1,12 @@
 /**
  * Seed script (Assessment 03 evidence + local demo).
  * Creates one user per role, an expanded catalog of real movies across many
- * genres and languages (Indian + international), and an active PREMIUM
- * subscription for the viewer so playback can be demonstrated.
+ * genres and languages (Indian + international).
  *
  * Idempotent: uses upserts keyed on natural unique fields (email, slug).
  * Re-running is safe and will not duplicate content.
  */
-import { PrismaClient, Role, Plan, ContentType, ContentStatus, AssetKind, AssetStatus } from '@prisma/client';
+import { PrismaClient, Role, ContentType, ContentStatus, AssetKind, AssetStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -52,7 +51,6 @@ async function main() {
     { email: 'editor@streamsphere.test', name: 'Ed Editor', role: Role.CONTENT_EDITOR },
     { email: 'ops@streamsphere.test', name: 'Op Ops', role: Role.MEDIA_OPS },
     { email: 'support@streamsphere.test', name: 'Sue Support', role: Role.SUBSCRIPTION_SUPPORT },
-    { email: 'viewer@streamsphere.test', name: 'Vic Viewer', role: Role.VIEWER },
   ];
 
   for (const u of users) {
@@ -60,23 +58,6 @@ async function main() {
       where: { email: u.email },
       update: { name: u.name, role: u.role },
       create: { ...u, passwordHash },
-    });
-  }
-
-  const viewer = await prisma.user.findUniqueOrThrow({ where: { email: 'viewer@streamsphere.test' } });
-
-  // Active premium subscription for the viewer.
-  const existingSub = await prisma.subscription.findFirst({ where: { userId: viewer.id, status: 'ACTIVE' } });
-  if (!existingSub) {
-    await prisma.subscription.create({
-      data: {
-        userId: viewer.id,
-        plan: Plan.PREMIUM,
-        status: 'ACTIVE',
-        startedAt: new Date(),
-        expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30),
-        autoRenew: true,
-      },
     });
   }
 
@@ -1419,8 +1400,6 @@ async function main() {
   }
 
   console.log(`Seed complete: ${created} new, ${updated} updated.`);
-  console.log(`Demo users (password: Password123!):`);
-  for (const u of users) console.log(`  ${u.role.padEnd(20)} ${u.email}`);
 }
 
 main()

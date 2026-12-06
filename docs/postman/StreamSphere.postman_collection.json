@@ -29,7 +29,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "content-type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"viewer@streamsphere.test\",\n  \"password\": \"Password123!\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"ChangeMe123!\"\n}" },
             "url": "{{base_url}}/api/auth/login"
           }
         },
@@ -38,7 +38,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "content-type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"new-{{$timestamp}}@test.local\",\n  \"password\": \"Password123!\",\n  \"name\": \"New Viewer\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"new-{{$timestamp}}@test.local\",\n  \"password\": \"ChangeMe123!\",\n  \"name\": \"New Viewer\"\n}" },
             "url": "{{base_url}}/api/auth/register"
           }
         },

@@ -43,7 +43,7 @@ npm run db:generate && npm run db:migrate && npm run db:seed
 npm run dev                     # web :3001, api :3000, processing :8000
 ```
 
-- UI: http://localhost:3001 (sign in `viewer@streamsphere.test` / `Password123!`)
+- UI: http://localhost:3001 (register a new account via /register)
 - API docs: http://localhost:3000/api/docs
 - Processing docs: http://localhost:8000/docs
 - Metrics: http://localhost:3000/metrics

@@ -9,8 +9,8 @@ import { ErrorState } from '@/components/States';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('viewer@streamsphere.test');
-  const [password, setPassword] = useState('Password123!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -63,9 +63,6 @@ export default function LoginPage() {
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-        <p className="mt-4 text-xs text-neutral-500">
-          Demo: viewer@streamsphere.test / Password123!
-        </p>
         <p className="mt-6 text-sm text-neutral-400">
           Don't have an account?{' '}
           <a href="/register" className="text-brand hover:underline">

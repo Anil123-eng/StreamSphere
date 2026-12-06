@@ -1,10 +1,10 @@
 import request from 'supertest';
-import { app } from './helpers';
+import { app, login, registerAndLogin } from './helpers';
 
 describe('Auth (Assessment 02)', () => {
   it('registers a new viewer (success path)', async () => {
     const email = `reg-${Date.now()}@test.local`;
-    const res = await request(app).post('/api/auth/register').send({ email, password: 'Password123!', name: 'New Viewer' });
+    const res = await request(app).post('/api/auth/register').send({ email, password: 'TestPass-Reg!', name: 'New Viewer' });
     expect(res.status).toBe(201);
     expect(res.body.data.accessToken).toBeDefined();
     expect(res.body.data.tokenType).toBe('Bearer');
@@ -18,24 +18,25 @@ describe('Auth (Assessment 02)', () => {
 
   it('rejects duplicate email (conflict / boundary)', async () => {
     const email = `dup-${Date.now()}@test.local`;
-    await request(app).post('/api/auth/register').send({ email, password: 'Password123!', name: 'Dup' });
-    const res = await request(app).post('/api/auth/register').send({ email, password: 'Password123!', name: 'Dup' });
+    await request(app).post('/api/auth/register').send({ email, password: 'TestPass-Dup!', name: 'Dup' });
+    const res = await request(app).post('/api/auth/register').send({ email, password: 'TestPass-Dup!', name: 'Dup' });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('CONFLICT');
   });
 
   it('rejects wrong password (failure path)', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: 'viewer@streamsphere.test', password: 'wrong' });
+    const email = `wrong-${Date.now()}@test.local`;
+    await request(app).post('/api/auth/register').send({ email, password: 'TestPass-Wrong!', name: 'Wrong User' });
+    const res = await request(app).post('/api/auth/login').send({ email, password: 'wrong' });
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('UNAUTHORIZED');
   });
 
   it('returns the current user with a valid token (authorization)', async () => {
-    const login = await request(app).post('/api/auth/login').send({ email: 'viewer@streamsphere.test', password: 'Password123!' });
-    const token = login.body.data.accessToken;
+    const { email, token } = await registerAndLogin('auth-me');
     const res = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
-    expect(res.body.data.email).toBe('viewer@streamsphere.test');
+    expect(res.body.data.email).toBe(email);
   });
 
   it('rejects /me without a token (authorization boundary)', async () => {
@@ -44,13 +45,12 @@ describe('Auth (Assessment 02)', () => {
   });
 
   it('refresh token is revoked after logout (session revocation)', async () => {
-    const login = await request(app).post('/api/auth/login').send({ email: 'viewer@streamsphere.test', password: 'Password123!' });
-    const { accessToken, refreshToken } = login.body.data;
-    const logout = await request(app).post('/api/auth/logout').set('Authorization', `Bearer ${accessToken}`);
+    const { email, token, refreshToken, password } = await registerAndLogin('auth-refresh');
+    const logout = await request(app).post('/api/auth/logout').set('Authorization', `Bearer ${token}`);
     expect(logout.status).toBe(200);
     const refresh = await request(app).post('/api/auth/refresh').send({ refreshToken });
     expect(refresh.status).toBe(401);
     // restore token version by logging in again (keeps other tests deterministic)
-    await request(app).post('/api/auth/login').send({ email: 'viewer@streamsphere.test', password: 'Password123!' });
+    await request(app).post('/api/auth/login').send({ email, password });
   });
 });
