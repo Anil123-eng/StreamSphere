@@ -4,6 +4,7 @@ import { prisma, ContentStatus } from '@streamsphere/db';
 import { asyncHandler, errors } from '../../lib/errors';
 import { parsePagination, paginated } from '../../lib/pagination';
 import { authenticate, authorize, AuthedRequest } from '../../middleware/auth';
+import { searchMoviePoster } from '../../integrations/tmdb';
 
 export const catalogRouter = Router();
 
@@ -45,7 +46,17 @@ catalogRouter.get(
       }),
       prisma.content.count({ where }),
     ]);
-    res.json({ ok: true, data: paginated(items, total, p) });
+
+    // Resolve posterUrl from TMDB when null (no DB modification).
+    const resolvedItems = await Promise.all(
+      items.map(async (item) => {
+        if (item.posterUrl) return item;
+        const resolved = await searchMoviePoster(item.title, item.releaseYear ?? undefined);
+        return resolved ? { ...item, posterUrl: resolved } : item;
+      }),
+    );
+
+    res.json({ ok: true, data: paginated(resolvedItems, total, p) });
   }),
 );
 
@@ -63,7 +74,20 @@ catalogRouter.get(
       },
     });
     if (!content) throw errors.notFound('Content not found');
-    res.json({ ok: true, data: content });
+
+    // Resolve posterUrl from TMDB when null (no DB modification).
+    let resolvedContent = content;
+    if (!content.posterUrl) {
+      const resolved = await searchMoviePoster(
+        content.title,
+        content.releaseYear ?? undefined,
+      );
+      if (resolved) {
+        resolvedContent = { ...content, posterUrl: resolved };
+      }
+    }
+
+    res.json({ ok: true, data: resolvedContent });
   }),
 );
 

@@ -1,4 +1,4 @@
-import dotenv from 'dotenv';
+﻿import dotenv from 'dotenv';
 import path from 'path';
 
 // Load .env from repo root in local dev.
@@ -10,7 +10,7 @@ function required(name: string, fallback?: string): string {
   return v;
 }
 
-// In production, secrets must be explicitly provided — no silent fallbacks.
+// In production, secrets must be explicitly provided â€” no silent fallbacks.
 function requiredSecret(name: string, devFallback?: string): string {
   const v = process.env[name];
   if (v) return v;
@@ -27,13 +27,13 @@ export const config = {
   isTest: process.env.NODE_ENV === 'test',
   isProduction,
   logLevel: process.env.LOG_LEVEL ?? 'info',
-  port: Number(process.env.API_PORT ?? 3000),
+  port: Number(process.env.PORT ?? process.env.API_PORT ?? 3000),
 
   databaseUrl: required('DATABASE_URL', 'postgresql://streamsphere:streamsphere@localhost:5442/streamsphere?schema=public'),
-  redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
+  redisUrl: required('REDIS_URL', 'redis://localhost:6379'),
 
   // Allowed CORS origins (comma-separated). In production, must be explicitly set.
-  corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:3001').split(',').map((s) => s.trim()).filter(Boolean),
+  corsOrigins: required('CORS_ORIGINS', 'http://localhost:3001').split(',').map((s) => s.trim()).filter(Boolean),
 
   jwt: {
     accessSecret: requiredSecret('JWT_ACCESS_SECRET', 'dev-access-secret-change-me-0123456789abcdef'),
@@ -55,4 +55,11 @@ export const config = {
     emailDriver: process.env.EMAIL_DRIVER ?? 'console',
     processingBaseUrl: process.env.PROCESSING_API_BASE_URL ?? 'http://localhost:8000',
   },
+
+  tmdb: {
+    apiKey: process.env.TMDB_API_KEY ?? '',
+    baseUrl: 'https://api.themoviedb.org/3',
+    imageBaseUrl: 'https://image.tmdb.org/t/p/w500',
+  },
 };
+
