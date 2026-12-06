@@ -169,13 +169,13 @@ export default function HomePage() {
     items: movies.filter(cat.filter),
   }));
 
-  // Featured movie: first Hollywood or Telugu movie with a backdrop.
+  // Featured movie: first Hollywood or Telugu movie with a poster.
   const featured = movies.find(
     (c) =>
       ((c.language === 'English' && c.country !== 'India') ||
         c.language === 'Telugu' ||
         c.language === 'Hindi') &&
-      !!c.backdropUrl
+      !!c.posterUrl
   ) ?? movies.find(
     (c) =>
       (c.language === 'English' && c.country !== 'India') ||
@@ -207,7 +207,7 @@ export default function HomePage() {
           <section className="relative px-4 py-8">
             <div className="relative h-72 lg:h-96 w-full rounded-2xl overflow-hidden bg-slate-800 shadow-2xl shadow-red-900/30">
               <img
-                src={featured.backdropUrl ?? fallbackBackdrop(featured)}
+                src={featured.posterUrl ?? fallbackBackdrop(featured)}
                 alt={featured.title}
                 className="w-full h-full object-cover"
                 loading="eager"
