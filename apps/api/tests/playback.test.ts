@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { randomUUID } from 'crypto';
-import { app, prisma, registerAndLogin } from './helpers';
+import { app, prisma, registerAndLogin, grantActiveSubscription } from './helpers';
 
 async function contentIdBySlug(slug: string): Promise<string> {
   const c = await prisma.content.findUniqueOrThrow({ where: { slug } });
@@ -14,7 +14,7 @@ describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
     await prisma.subscription.create({
       data: { userId: user.id, plan: 'PREMIUM', status: 'ACTIVE', startedAt: new Date(), expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30), autoRenew: true },
     });
-    const contentId = await contentIdBySlug('neon-horizon');
+    const contentId = await contentIdBySlug('the-matrix');
     const res = await request(app)
       .post('/api/playback/sessions')
       .set('Authorization', `Bearer ${token}`)
@@ -34,7 +34,7 @@ describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
     await prisma.subscription.create({
       data: { userId: user.id, plan: 'PREMIUM', status: 'EXPIRED', startedAt: new Date(Date.now() - 1000 * 86400 * 60), expiresAt: new Date(Date.now() - 1000 * 86400) },
     });
-    const contentId = await contentIdBySlug('neon-horizon');
+    const contentId = await contentIdBySlug('the-matrix');
     const res = await request(app)
       .post('/api/playback/sessions')
       .set('Authorization', `Bearer ${token}`)
@@ -45,8 +45,9 @@ describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
   });
 
   it('rejects replaying an old playback token after the session is revoked (capstone)', async () => {
-    const { token } = await registerAndLogin('playback-replay');
-    const contentId = await contentIdBySlug('the-quiet-harbor');
+    const { email, token } = await registerAndLogin('playback-replay');
+    await grantActiveSubscription(email);
+    const contentId = await contentIdBySlug('inception');
     const start = await request(app)
       .post('/api/playback/sessions')
       .set('Authorization', `Bearer ${token}`)
@@ -69,8 +70,9 @@ describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
   });
 
   it('rejects media request with a token for a different session (token/session binding)', async () => {
-    const { token } = await registerAndLogin('playback-binding');
-    const contentId = await contentIdBySlug('neon-horizon');
+    const { email, token } = await registerAndLogin('playback-binding');
+    await grantActiveSubscription(email);
+    const contentId = await contentIdBySlug('the-matrix');
     const start = await request(app).post('/api/playback/sessions').set('Authorization', `Bearer ${token}`).send({ contentId, deviceId: randomUUID() });
     const { sessionId, playbackToken } = start.body.data;
     const other = randomUUID();
@@ -83,7 +85,8 @@ describe('Playback session engine + capstone (Assessments 04, 07, 12)', () => {
     const { email, token } = await registerAndLogin('playback-concurrent');
     const userId = (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
     await prisma.playbackSession.deleteMany({ where: { userId } });
-    const contentId = await contentIdBySlug('neon-horizon');
+    await grantActiveSubscription(email);
+    const contentId = await contentIdBySlug('the-matrix');
 
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) {

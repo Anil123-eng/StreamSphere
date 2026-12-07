@@ -11,15 +11,16 @@ describe('Catalog (Assessment 02)', () => {
   });
 
   it('filters by query (success path)', async () => {
-    const res = await request(app).get('/api/catalog?q=Neon');
+    const res = await request(app).get('/api/catalog?q=Matrix');
     expect(res.status).toBe(200);
-    expect(res.body.data.items.every((c: any) => /neon/i.test(c.title) || /neon/i.test(c.description ?? ''))).toBe(true);
+    expect(res.body.data.items.length).toBeGreaterThan(0);
+    expect(res.body.data.items.every((c: any) => /matrix/i.test(c.title) || /matrix/i.test(c.description ?? ''))).toBe(true);
   });
 
   it('returns a single item by slug (success path)', async () => {
-    const res = await request(app).get('/api/catalog/neon-horizon');
+    const res = await request(app).get('/api/catalog/the-matrix');
     expect(res.status).toBe(200);
-    expect(res.body.data.slug).toBe('neon-horizon');
+    expect(res.body.data.slug).toBe('the-matrix');
   });
 
   it('404s for unknown content (failure path)', async () => {

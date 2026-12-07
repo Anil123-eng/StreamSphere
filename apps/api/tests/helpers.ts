@@ -18,4 +18,23 @@ export async function registerAndLogin(prefix: string) {
   return { email, token: reg.body.data.accessToken as string, refreshToken: reg.body.data.refreshToken as string, password };
 }
 
+// Activate a subscription directly in the DB so playback/entitlement tests have
+// a valid entitlement without going through the sandbox checkout flow.
+export async function grantActiveSubscription(
+  email: string,
+  opts: { plan?: 'PREMIUM' | 'ANNUAL'; status?: 'ACTIVE' | 'EXPIRED'; expiresAt?: Date } = {},
+) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+  return prisma.subscription.create({
+    data: {
+      userId: user.id,
+      plan: opts.plan ?? 'PREMIUM',
+      status: opts.status ?? 'ACTIVE',
+      startedAt: new Date(),
+      expiresAt: opts.expiresAt ?? new Date(Date.now() + 1000 * 60 * 60 * 24 * 30),
+      autoRenew: true,
+    },
+  });
+}
+
 export { prisma };
